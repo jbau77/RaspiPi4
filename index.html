@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baudrive</title>
+<style>
+  :root {
+    --bg: #0f1620;
+    --panel: #182230;
+    --panel-2: #1f2c3d;
+    --line: #2b3a4d;
+    --text: #e8eef5;
+    --muted: #94a6bb;
+    --accent: #3b9dff;
+    --accent-2: #2b7fd6;
+    --danger: #ff5c6c;
+    --ok: #35c977;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  .logo {
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), #6f4bff);
+    display: grid; place-items: center;
+    font-weight: 800; font-size: 20px; color: #fff;
+  }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: .3px; }
+  header .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  main { max-width: 920px; margin: 0 auto; padding: 24px; }
+
+  .drop {
+    border: 2px dashed var(--line);
+    border-radius: 14px;
+    padding: 34px 20px;
+    text-align: center;
+    background: var(--panel);
+    transition: border-color .15s, background .15s;
+    cursor: pointer;
+  }
+  .drop.drag { border-color: var(--accent); background: var(--panel-2); }
+  .drop .big { font-size: 16px; font-weight: 600; }
+  .drop .small { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .drop svg { width: 40px; height: 40px; opacity: .8; margin-bottom: 8px; }
+
+  .bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin: 22px 2px 12px;
+  }
+  .bar .stats { color: var(--muted); font-size: 13px; }
+  .search {
+    background: var(--panel); border: 1px solid var(--line);
+    color: var(--text); border-radius: 9px; padding: 8px 12px;
+    font-size: 14px; width: 220px; max-width: 45vw;
+  }
+  .search::placeholder { color: var(--muted); }
+
+  .list { background: var(--panel); border: 1px solid var(--line);
+          border-radius: 14px; overflow: hidden; }
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 110px 150px 96px;
+    align-items: center; gap: 8px;
+    padding: 12px 16px; border-top: 1px solid var(--line);
+  }
+  .row:first-child { border-top: none; }
+  .row.head { color: var(--muted); font-size: 12px; text-transform: uppercase;
+              letter-spacing: .5px; background: var(--panel-2); }
+  .name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .name .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ficon { width: 22px; text-align: center; opacity: .85; flex: 0 0 auto; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; }
+  button.icon {
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    width: 34px; height: 34px; border-radius: 8px; cursor: pointer;
+    display: grid; place-items: center; font-size: 15px;
+  }
+  button.icon:hover { border-color: var(--accent); }
+  button.icon.del:hover { border-color: var(--danger); color: var(--danger); }
+  .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
+
+  #uploads { margin: 14px 2px 0; display: flex; flex-direction: column; gap: 8px; }
+  .up {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 12px; font-size: 13px;
+  }
+  .up .top { display: flex; justify-content: space-between; gap: 8px; }
+  .up .track { height: 6px; background: var(--panel-2); border-radius: 4px;
+               margin-top: 6px; overflow: hidden; }
+  .up .fill { height: 100%; width: 0; background: var(--accent);
+              transition: width .1s; }
+  .up.done .fill { background: var(--ok); }
+  .up.err .fill { background: var(--danger); }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    background: var(--panel-2); border: 1px solid var(--line);
+    padding: 10px 16px; border-radius: 10px; font-size: 14px;
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  #toast.show { opacity: 1; }
+  @media (max-width: 620px) {
+    .row { grid-template-columns: 1fr 80px 64px; }
+    .row .col-mod { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">B</div>
+  <div>
+    <h1>Baudrive</h1>
+    <div class="sub">Dein persönlicher Datei-Speicher</div>
+  </div>
+</header>
+
+<main>
+  <div class="drop" id="drop">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+         stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 16V4M7 9l5-5 5 5"/>
+      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+    </svg>
+    <div class="big">Dateien hierher ziehen oder klicken</div>
+    <div class="small">Mehrere Dateien gleichzeitig möglich</div>
+    <input type="file" id="file" multiple hidden>
+  </div>
+
+  <div id="uploads"></div>
+
+  <div class="bar">
+    <div class="stats" id="stats">Wird geladen…</div>
+    <input class="search" id="search" placeholder="Suchen…" autocomplete="off">
+  </div>
+
+  <div class="list" id="list">
+    <div class="row head">
+      <div>Name</div>
+      <div>Größe</div>
+      <div class="col-mod">Geändert</div>
+      <div style="text-align:right">Aktion</div>
+    </div>
+    <div id="rows"></div>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const rowsEl = $("#rows");
+const statsEl = $("#stats");
+const searchEl = $("#search");
+let allFiles = [];
+
+// Optionaler Zugriffsschutz: Token wird lokal gespeichert.
+let token = localStorage.getItem("baudrive_token") || "";
+function authHeaders(extra = {}) {
+  return token ? { ...extra, "X-Auth-Token": token } : extra;
+}
+
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+function iconFor(name) {
+  const ext = (name.split(".").pop() || "").toLowerCase();
+  const map = {
+    pdf: "📄", doc: "📝", docx: "📝", txt: "📄", md: "📄",
+    xls: "📊", xlsx: "📊", csv: "📊", ppt: "📈", pptx: "📈",
+    jpg: "🖼️", jpeg: "🖼️", png: "🖼️", gif: "🖼️", webp: "🖼️", svg: "🖼️",
+    mp3: "🎵", wav: "🎵", flac: "🎵", mp4: "🎬", mov: "🎬", mkv: "🎬",
+    zip: "🗜️", tar: "🗜️", gz: "🗜️", "7z": "🗜️", rar: "🗜️",
+    py: "🐍", js: "📜", html: "🌐", json: "🧩",
+  };
+  return map[ext] || "📁";
+}
+
+function esc(s) {
+  return s.replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+function render() {
+  const q = searchEl.value.trim().toLowerCase();
+  const files = q ? allFiles.filter((f) => f.name.toLowerCase().includes(q)) : allFiles;
+  if (files.length === 0) {
+    rowsEl.innerHTML = '<div class="empty">' +
+      (allFiles.length ? "Keine Treffer." : "Noch keine Dateien – lade etwas hoch!") +
+      "</div>";
+    return;
+  }
+  rowsEl.innerHTML = files.map((f) => {
+    const url = "/api/download?name=" + encodeURIComponent(f.name);
+    const raw = "/api/raw?name=" + encodeURIComponent(f.name);
+    return `<div class="row">
+      <div class="name">
+        <span class="ficon">${iconFor(f.name)}</span>
+        <span class="fname" title="${esc(f.name)}">${esc(f.name)}</span>
+      </div>
+      <div class="muted">${f.size_human}</div>
+      <div class="muted col-mod">${f.modified}</div>
+      <div class="actions">
+        <button class="icon" title="Herunterladen"
+          onclick="download('${encodeURIComponent(f.name)}')">⬇</button>
+        <button class="icon del" title="Löschen"
+          onclick="del('${esc(f.name).replace(/'/g, "\\'")}')">🗑</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function load() {
+  try {
+    const res = await fetch("/api/files", { headers: authHeaders() });
+    if (res.status === 401) return askToken();
+    const data = await res.json();
+    allFiles = data.files || [];
+    statsEl.textContent =
+      `${allFiles.length} Datei${allFiles.length === 1 ? "" : "en"} · ` +
+      `${data.total_human} belegt · ${data.disk_free_human} frei`;
+    render();
+  } catch (e) {
+    statsEl.textContent = "Fehler beim Laden.";
+  }
+}
+
+function askToken() {
+  const t = prompt("Zugriffsschutz aktiv. Bitte Passwort/Token eingeben:");
+  if (t) { token = t; localStorage.setItem("baudrive_token", t); load(); }
+}
+
+function download(encName) {
+  // Mit Token muss der Download per fetch laufen, sonst reicht ein Link.
+  if (!token) { window.location = "/api/download?name=" + encName; return; }
+  fetch("/api/download?name=" + encName, { headers: authHeaders() })
+    .then((r) => r.blob())
+    .then((b) => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(b);
+      a.download = decodeURIComponent(encName);
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+}
+
+async function del(name) {
+  if (!confirm(`„${name}" wirklich löschen?`)) return;
+  const res = await fetch("/api/files?name=" + encodeURIComponent(name), {
+    method: "DELETE", headers: authHeaders(),
+  });
+  if (res.ok) { toast("Gelöscht"); load(); }
+  else { toast("Löschen fehlgeschlagen"); }
+}
+
+// --- Upload ---------------------------------------------------------
+const upsEl = $("#uploads");
+
+function uploadFile(file) {
+  const box = document.createElement("div");
+  box.className = "up";
+  box.innerHTML =
+    `<div class="top"><span>${esc(file.name)}</span><span class="pct">0 %</span></div>
+     <div class="track"><div class="fill"></div></div>`;
+  upsEl.prepend(box);
+  const fill = box.querySelector(".fill");
+  const pct = box.querySelector(".pct");
+
+  const xhr = new XMLHttpRequest();
+  xhr.open("PUT", "/api/upload");
+  xhr.setRequestHeader("X-Filename", encodeURIComponent(file.name));
+  if (token) xhr.setRequestHeader("X-Auth-Token", token);
+  xhr.upload.onprogress = (e) => {
+    if (!e.lengthComputable) return;
+    const p = Math.round((e.loaded / e.total) * 100);
+    fill.style.width = p + "%";
+    pct.textContent = p + " %";
+  };
+  xhr.onload = () => {
+    if (xhr.status >= 200 && xhr.status < 300) {
+      box.classList.add("done");
+      fill.style.width = "100%";
+      pct.textContent = "Fertig";
+      setTimeout(() => box.remove(), 1800);
+      load();
+    } else {
+      box.classList.add("err");
+      pct.textContent = "Fehler";
+    }
+  };
+  xhr.onerror = () => { box.classList.add("err"); pct.textContent = "Fehler"; };
+  xhr.send(file);
+}
+
+function handleFiles(fileList) {
+  [...fileList].forEach(uploadFile);
+}
+
+const drop = $("#drop");
+const fileInput = $("#file");
+drop.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => { handleFiles(fileInput.files); fileInput.value = ""; });
+["dragenter", "dragover"].forEach((ev) =>
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("drag"); }));
+["dragleave", "drop"].forEach((ev) =>
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("drag"); }));
+drop.addEventListener("drop", (e) => {
+  if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+});
+
+searchEl.addEventListener("input", render);
+load();
+</script>
+</body>
+</html>

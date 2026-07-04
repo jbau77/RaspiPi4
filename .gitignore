@@ -1,0 +1,10 @@
+# Hochgeladene Dateien nicht ins Repo aufnehmen
+/data/*
+!/data/.gitkeep
+
+# Temporaere Upload-Reste
+*.part
+
+# Python
+__pycache__/
+*.pyc

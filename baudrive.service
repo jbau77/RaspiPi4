@@ -1,0 +1,22 @@
+[Unit]
+Description=Baudrive - persoenlicher Datei-Speicher
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Passe Benutzer und Pfad an deine Installation an:
+User=pi
+WorkingDirectory=/home/pi/RaspiPi4
+ExecStart=/usr/bin/python3 /home/pi/RaspiPi4/server.py
+Restart=on-failure
+RestartSec=3
+
+# --- Konfiguration (bei Bedarf anpassen) ---
+Environment=BAUDRIVE_PORT=8000
+Environment=BAUDRIVE_DATA=/home/pi/RaspiPi4/data
+# Optionaler Zugriffsschutz - Kommentar entfernen und Passwort setzen:
+# Environment=BAUDRIVE_TOKEN=dein-geheimes-passwort
+
+[Install]
+WantedBy=multi-user.target
